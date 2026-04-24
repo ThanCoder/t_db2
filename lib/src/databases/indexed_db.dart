@@ -1,0 +1,270 @@
+import 'dart:io';
+
+import 'package:t_db2/src/databases/tdb_config.dart';
+import 'package:t_db2/src/databases/tdb_header.dart';
+import 'package:t_db2/src/databases/tdb_recored.dart';
+
+class IndexedDB {
+  late File _dbFile;
+  late File _dbLockFile;
+  late RandomAccessFile _writeRaf;
+  late TDB2Config _config;
+
+  void setConfig(File dbFile, TDB2Config config) {
+    _dbFile = dbFile;
+    _dbLockFile = File('${dbFile.path}.lock');
+    _config = config;
+  }
+
+  Future<RandomAccessFile> openReadRaf() async {
+    return await _dbFile.open();
+  }
+
+  late String _magic;
+  late int _version;
+  int _deletedCount = 0;
+  int _deletedSize = 0;
+  int _lastIndex = 0;
+  final Map<int, RecordMeta> _masterIndex = {};
+  final Map<int, List<int>> _childrenOfParent = {};
+  final bool _usedLockFile = false;
+
+  int get version => _version;
+  String get magic => _magic;
+  int get deletedCount => _deletedCount;
+  int get deletedSize => _deletedSize;
+  int get lastIndex => _lastIndex;
+  bool get usedLockFile => _usedLockFile;
+
+  Future<void> load() async {
+    if (!_dbFile.existsSync()) {
+      // write header
+      await TDB2Header(
+        magic: _config.magic,
+        version: _config.version,
+      ).writeHeader(_dbFile);
+    }
+    await _buildIndexInDatabase();
+
+    _writeRaf = await _dbFile.open(mode: FileMode.append);
+  }
+
+  int generatedId() {
+    _lastIndex++;
+    return _lastIndex;
+  }
+
+  ///
+  /// ### Get All RecordMeta
+  ///
+  List<RecordMeta> getAll({int? parentId}) {
+    if (parentId != null) {
+      final results = <RecordMeta>[];
+      final childList = _childrenOfParent[parentId] ?? [];
+      for (var id in childList) {
+        final rec = _masterIndex[id];
+        if (rec == null) continue;
+        results.add(rec);
+      }
+      return results;
+    }
+    return _masterIndex.values.toList();
+  }
+
+  ///
+  /// ### Add Single
+  ///
+  Future<void> add(TDBRecored record) async {
+    final headerStartOffset = await record.write(_writeRaf);
+
+    final meta = RecordMeta(
+      id: record.id,
+      offset: headerStartOffset,
+      parentId: record.parentId,
+      adapterTypeId: record.adapterTypeId,
+      dataSize: record.data.length,
+    );
+
+    // add RAM
+    _masterIndex[meta.id] = meta;
+    if (meta.id > _lastIndex) _lastIndex = meta.id;
+    if (meta.parentId != -1) {
+      _childrenOfParent.putIfAbsent(meta.parentId, () => []).add(meta.id);
+    }
+
+    // ၅။ OS Buffer ထဲက data တွေကို Disk ပေါ် အကုန်ရောက်အောင် တွန်းပို့
+    await _writeRaf.flush();
+  }
+
+  ///
+  /// ### Update Single
+  ///
+  Future<void> updateById(int id, TDBRecored record) async {
+    final oldMeta = _masterIndex[id];
+    if (oldMeta == null) throw Exception('Update ID:`$id` Not Found!.');
+    //delete
+    await oldMeta.deleteMark(_writeRaf);
+
+    if (_childrenOfParent.containsKey(oldMeta.parentId)) {
+      _childrenOfParent[oldMeta.parentId]!.remove(id);
+    }
+    _deletedCount++;
+    _deletedSize += oldMeta.dataSize;
+
+    //append လုပ်ပြီးတော့ offset အသစ်ပြန်ယူမယ်
+    final headerStartOffset = await record.write(_writeRaf);
+
+    final updatedMeta = oldMeta.copyWith(
+      id: record.id,
+      offset: headerStartOffset,
+      adapterTypeId: record.adapterTypeId,
+      parentId: record.parentId,
+      dataSize: record.data.length,
+    );
+
+    // Update RAM
+    _masterIndex[id] = updatedMeta;
+    if (updatedMeta.id > _lastIndex) _lastIndex = updatedMeta.id;
+    if (updatedMeta.parentId != -1) {
+      _childrenOfParent
+          .putIfAbsent(updatedMeta.parentId, () => [])
+          .add(updatedMeta.id);
+    }
+    //ရေးပြီးကြောင်း
+    await _writeRaf.flush();
+  }
+
+  ///
+  /// ### Add Multiple
+  ///
+  Future<void> addMulti(List<TDBRecored> records) async {
+    for (var record in records) {
+      final headerStartOffset = await record.write(_writeRaf);
+      final meta = RecordMeta(
+        id: record.id,
+        offset: headerStartOffset,
+        parentId: record.parentId,
+        adapterTypeId: record.adapterTypeId,
+        dataSize: record.data.length,
+      );
+
+      // add RAM
+      _masterIndex[meta.id] = meta;
+      if (meta.id > _lastIndex) _lastIndex = meta.id;
+      if (meta.parentId != -1) {
+        _childrenOfParent.putIfAbsent(meta.parentId, () => []).add(meta.id);
+      }
+    }
+    // ၅။ OS Buffer ထဲက data တွေကို Disk ပေါ် အကုန်ရောက်အောင် တွန်းပို့
+    await _writeRaf.flush();
+  }
+
+  ///
+  /// ### Delete By Id
+  ///
+  Future<void> deleteById(int id) async {
+    final meta = _masterIndex[id];
+    if (meta == null) throw Exception('Delete ID:`$id` Not Found!.');
+
+    await meta.deleteMark(_writeRaf);
+
+    // RAM ပေါ်က Index တွေကနေ ဖျက်
+    _masterIndex.remove(id);
+    if (_childrenOfParent.containsKey(meta.parentId)) {
+      _childrenOfParent[meta.parentId]!.remove(id);
+    }
+
+    _deletedCount++;
+    _deletedSize += meta.dataSize;
+
+    //ရေးပြီးကြောင်း
+    await _writeRaf.flush();
+  }
+
+  ///
+  /// ### Delete All By IdList
+  ///
+  Future<void> deleteAllByIdList(List<int> idList) async {
+    for (var id in idList) {
+      final meta = _masterIndex[id];
+      if (meta == null) throw Exception('Delete ID:`$id` Not Found!.');
+
+      await meta.deleteMark(_writeRaf);
+
+      // RAM ပေါ်က Index တွေကနေ ဖျက်
+      _masterIndex.remove(id);
+      if (_childrenOfParent.containsKey(meta.parentId)) {
+        _childrenOfParent[meta.parentId]!.remove(id);
+      }
+
+      _deletedCount++;
+      _deletedSize += meta.dataSize;
+    }
+    //ရေးပြီးကြောင်း
+    await _writeRaf.flush();
+  }
+
+  ///
+  /// Build Index
+  ///
+  Future<void> _buildIndexInDatabase() async {
+    _clearCache();
+    if (!_dbFile.existsSync()) return;
+    final size = await _dbFile.length();
+    if (size < 5) return;
+    final raf = await _dbFile.open();
+
+    final (magic, version) = await TDB2Header.readHeader(
+      raf,
+      requiredMagic: _config.magic,
+    ); //need config
+    // set
+    _magic = magic;
+    _version = version;
+
+    while (await raf.position() < size) {
+      try {
+        final (meta, status) = await TDBRecored.getMeta(raf);
+
+        if (status == RecordStatus.active) {
+          _masterIndex[meta.id] = meta;
+          if (meta.parentId != -1) {
+            _childrenOfParent.putIfAbsent(meta.parentId, () => []).add(meta.id);
+          }
+        } else {
+          // delete
+          _deletedCount++;
+          _deletedSize += meta.dataSize;
+        }
+        // calc index
+        if (meta.id > _lastIndex) _lastIndex = meta.id;
+      } catch (e) {
+        // print('[IndexedDB:_buildIndex]: $e');
+        break;
+      }
+    }
+
+    await raf.close();
+  }
+
+  Future<void> closeRaf() async {
+    await _writeRaf.close();
+  }
+
+  void _clearCache() {
+    _deletedCount = 0;
+    _deletedSize = 0;
+    _lastIndex = 0;
+    _childrenOfParent.clear();
+    _masterIndex.clear();
+  }
+
+  ///
+  /// ### Delete Lock File
+  ///
+  Future<void> deleteLockFile() async {
+    if (_dbLockFile.existsSync()) {
+      await _dbLockFile.delete();
+    }
+  }
+}
