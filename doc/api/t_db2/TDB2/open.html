@@ -80,7 +80,6 @@
   _dbFile = File(dbPath);
   _indexedDB.setConfig(_dbFile, config ?? TDB2Config.empty());
   await _indexedDB.load();
-  _isOpened = true;
 }</code></pre>
 </section>
 
@@ -109,7 +108,7 @@
 <footer>
   <span class="no-break">
     t_db2
-      1.0.0
+      1.1.0
   </span>
   
 </footer>

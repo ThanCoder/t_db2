@@ -70,9 +70,8 @@
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">Future&lt;void&gt; close() async {
-  if (!_isOpened) return;
-  _isOpened = true;
-  await _indexedDB.closeRaf();
+  if (!isOpened) return;
+  await _indexedDB.close();
 }</code></pre>
 </section>
 
@@ -101,7 +100,7 @@
 <footer>
   <span class="no-break">
     t_db2
-      1.0.0
+      1.1.0
   </span>
   
 </footer>

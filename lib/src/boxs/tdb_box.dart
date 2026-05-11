@@ -1,5 +1,4 @@
 import 'package:t_db2/src/databases/indexed_db.dart';
-import 'package:t_db2/src/databases/record_meta.dart';
 import 'package:t_db2/src/databases/tdb_recored.dart';
 import 'package:t_db2/t_db2.dart';
 

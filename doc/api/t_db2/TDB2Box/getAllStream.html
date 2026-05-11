@@ -71,17 +71,15 @@
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">Stream&lt;T&gt; getAllStream({int? parentId}) async* {
-  final raf = await _indexedDB.openReadRaf();
   for (var meta in _indexedDB.getAll(parentId: parentId)) {
     if (meta.adapterTypeId != -1 &amp;&amp;
         meta.adapterTypeId != _adapter.adapterTypeId) {
       continue;
     }
-    final data = await meta.getData(raf);
+    final data = await meta.getData(_indexedDB.readRaf);
     final map = _adapter.fromJson(_adapter.decompress(data));
     yield _adapter.fromMap(map);
   }
-  await raf.close();
 }</code></pre>
 </section>
 
@@ -110,7 +108,7 @@
 <footer>
   <span class="no-break">
     t_db2
-      1.0.0
+      1.1.0
   </span>
   
 </footer>

@@ -58,6 +58,9 @@
 <span class="name ">copyWith</span>(<wbr>{<ol class="parameter-list"> <li><span class="parameter" id="copyWith-param-magic"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a>?</span> <span class="parameter-name">magic</span>, </span></li>
 <li><span class="parameter" id="copyWith-param-version"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">version</span>, </span></li>
 <li><span class="parameter" id="copyWith-param-autoCompact"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a>?</span> <span class="parameter-name">autoCompact</span>, </span></li>
+<li><span class="parameter" id="copyWith-param-minDeletedSize"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">minDeletedSize</span>, </span></li>
+<li><span class="parameter" id="copyWith-param-minDeletedCount"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">minDeletedCount</span>, </span></li>
+<li><span class="parameter" id="copyWith-param-compactBufferSize"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">compactBufferSize</span>, </span></li>
 </ol>})
 
       
@@ -69,11 +72,21 @@
     
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
-  <pre class="language-dart"><code class="language-dart">TDB2Config copyWith({String? magic, int? version, bool? autoCompact}) {
+  <pre class="language-dart"><code class="language-dart">TDB2Config copyWith({
+  String? magic,
+  int? version,
+  bool? autoCompact,
+  int? minDeletedSize,
+  int? minDeletedCount,
+  int? compactBufferSize,
+}) {
   return TDB2Config(
     magic: magic ?? this.magic,
     version: version ?? this.version,
     autoCompact: autoCompact ?? this.autoCompact,
+    minDeletedSize: minDeletedSize ?? this.minDeletedSize,
+    minDeletedCount: minDeletedCount ?? this.minDeletedCount,
+    compactBufferSize: compactBufferSize ?? this.compactBufferSize,
   );
 }</code></pre>
 </section>
@@ -103,7 +116,7 @@
 <footer>
   <span class="no-break">
     t_db2
-      1.0.0
+      1.1.0
   </span>
   
 </footer>

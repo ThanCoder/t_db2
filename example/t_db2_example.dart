@@ -9,7 +9,7 @@ void main() async {
   await db.open('test.db');
 
   final box = db.getBox<Post>();
-  final content = db.getBox<PostContent>();
+  // final content = db.getBox<PostContent>();
 
   // await box.deleteAllByIds([1, 2, 3, 4]);
 

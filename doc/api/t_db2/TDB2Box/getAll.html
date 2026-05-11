@@ -71,19 +71,17 @@
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">Future&lt;List&lt;T&gt;&gt; getAll({int? parentId}) async {
-  final raf = await _indexedDB.openReadRaf();
   final list = &lt;T&gt;[];
   for (var meta in _indexedDB.getAll(parentId: parentId)) {
     if (meta.adapterTypeId != -1 &amp;&amp;
         meta.adapterTypeId != _adapter.adapterTypeId) {
       continue;
     }
-    final data = await meta.getData(raf);
+    final data = await meta.getData(_indexedDB.readRaf);
     final map = _adapter.fromJson(_adapter.decompress(data));
     list.add(_adapter.fromMap(map));
     &#47;&#47; print(meta.offset);
   }
-  await raf.close();
   return list;
 }</code></pre>
 </section>
@@ -113,7 +111,7 @@
 <footer>
   <span class="no-break">
     t_db2
-      1.0.0
+      1.1.0
   </span>
   
 </footer>
