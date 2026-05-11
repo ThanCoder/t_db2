@@ -183,6 +183,7 @@ class IndexedDB {
 
     //ရေးပြီးကြောင်း
     await _writeRaf.flush();
+    await mabyCompact();
   }
 
   ///
@@ -206,6 +207,8 @@ class IndexedDB {
     }
     //ရေးပြီးကြောင်း
     await _writeRaf.flush();
+    // compact
+    await mabyCompact();
   }
 
   ///

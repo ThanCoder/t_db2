@@ -90,6 +90,13 @@ class TDB2 {
   }
 
   ///
+  /// ### Maby Compact
+  ///
+  Future<void> mabyCompact() async {
+    await _indexedDB.mabyCompact();
+  }
+
+  ///
   /// ### DB Clean Up
   ///
   Future<void> compact() async {

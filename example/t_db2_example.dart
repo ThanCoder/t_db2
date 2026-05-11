@@ -13,12 +13,13 @@ void main() async {
 
   // await box.deleteAllByIds([1, 2, 3, 4]);
 
-  await db.compact();
-
   // await box.add(Post(title: 'one'));
   // await box.add(Post(title: 'two'));
   // await box.add(Post(title: 'three'));
   // await box.add(Post(title: 'four'));
+
+  // await box.updateById(1, Post(title: 'one two'));
+  // await box.updateById(1, Post(title: 'one three'));
 
   await for (var post in box.getAllStream()) {
     print(post);
