@@ -15,7 +15,6 @@ class TDB2 {
   late File _dbFile;
   final Map<Type, TDB2Adapter> _adapters = {};
   final Map<Type, TDB2Box> _boxs = {};
-  bool _isOpened = false;
 
   Future<void> open(
     String dbPath, {
@@ -28,7 +27,6 @@ class TDB2 {
     _dbFile = File(dbPath);
     _indexedDB.setConfig(_dbFile, config ?? TDB2Config.empty());
     await _indexedDB.load();
-    _isOpened = true;
   }
 
   ///
@@ -87,21 +85,29 @@ class TDB2 {
   /// ### Database Close
   ///
   Future<void> close() async {
-    if (!_isOpened) return;
-    _isOpened = true;
-    await _indexedDB.closeRaf();
+    if (!isOpened) return;
+    await _indexedDB.close();
+  }
+
+  ///
+  /// ### DB Clean Up
+  ///
+  Future<void> compact() async {
+    await _indexedDB.compact();
   }
 
   ///
   /// ### Database Opened
   ///
-  bool get isOpened => _isOpened;
+  bool get isOpened => _indexedDB.isOpened;
 
   int get version => _indexedDB.version;
   String get magic => _indexedDB.magic;
   int get deletedCount => _indexedDB.deletedCount;
   int get deletedSize => _indexedDB.deletedSize;
   int get lastIndex => _indexedDB.lastIndex;
+
+  bool get emptyData => _indexedDB.getAll().isEmpty;
 
   // Static
   ///
@@ -115,6 +121,8 @@ class TDB2 {
     await raf.close();
     return res;
   }
+
+  static int get headerSize => TDB2Header.headerSize;
 
   ///
   /// ### Check Header

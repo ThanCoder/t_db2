@@ -7,6 +7,8 @@ class TDB2Header {
 
   const TDB2Header({required this.magic, required this.version});
 
+  static final int headerSize = 5;
+
   Future<void> writeHeader(File dbFile) async {
     if (magic.length != 4) {
       throw Exception('Write Magic String Count: `4` Required');

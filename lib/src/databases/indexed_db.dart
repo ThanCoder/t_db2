@@ -1,23 +1,24 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:t_db2/src/databases/record_meta.dart';
 import 'package:t_db2/src/databases/tdb_config.dart';
 import 'package:t_db2/src/databases/tdb_header.dart';
 import 'package:t_db2/src/databases/tdb_recored.dart';
 
 class IndexedDB {
-  late File _dbFile;
+  late File dbFile;
   late File _dbLockFile;
   late RandomAccessFile _writeRaf;
+  late RandomAccessFile readRaf;
   late TDB2Config _config;
+  bool _isOpened = false;
 
   void setConfig(File dbFile, TDB2Config config) {
-    _dbFile = dbFile;
+    this.dbFile = dbFile;
     _dbLockFile = File('${dbFile.path}.lock');
     _config = config;
-  }
-
-  Future<RandomAccessFile> openReadRaf() async {
-    return await _dbFile.open();
   }
 
   late String _magic;
@@ -27,26 +28,29 @@ class IndexedDB {
   int _lastIndex = 0;
   final Map<int, RecordMeta> _masterIndex = {};
   final Map<int, List<int>> _childrenOfParent = {};
-  final bool _usedLockFile = false;
 
   int get version => _version;
   String get magic => _magic;
   int get deletedCount => _deletedCount;
   int get deletedSize => _deletedSize;
   int get lastIndex => _lastIndex;
-  bool get usedLockFile => _usedLockFile;
+  bool get isOpened => _isOpened;
 
   Future<void> load() async {
-    if (!_dbFile.existsSync()) {
+    if (!dbFile.existsSync()) {
       // write header
       await TDB2Header(
         magic: _config.magic,
         version: _config.version,
-      ).writeHeader(_dbFile);
+      ).writeHeader(dbFile);
     }
+
+    readRaf = await dbFile.open(mode: FileMode.read);
+
     await _buildIndexInDatabase();
 
-    _writeRaf = await _dbFile.open(mode: FileMode.append);
+    _writeRaf = await dbFile.open(mode: FileMode.append);
+    _isOpened = true;
   }
 
   int generatedId() {
@@ -209,10 +213,12 @@ class IndexedDB {
   ///
   Future<void> _buildIndexInDatabase() async {
     _clearCache();
-    if (!_dbFile.existsSync()) return;
-    final size = await _dbFile.length();
+    if (!dbFile.existsSync()) return;
+    final size = await dbFile.length();
     if (size < 5) return;
-    final raf = await _dbFile.open();
+    // final raf = await dbFile.open(mode: FileMode.read);
+    await readRaf.setPosition(0);
+    final raf = readRaf;
 
     final (magic, version) = await TDB2Header.readHeader(
       raf,
@@ -243,12 +249,64 @@ class IndexedDB {
         break;
       }
     }
-
-    await raf.close();
   }
 
-  Future<void> closeRaf() async {
+  /// ---- Compact ----
+
+  Future<void> mabyCompact() async {
+    if (deletedCount == 0) return;
+    if (deletedCount > _config.minDeletedCount &&
+        deletedSize > _config.minDeletedSize) {
+      await compact();
+    }
+  }
+
+  Future<void> compact() async {
+    if (_deletedCount == 0) return;
+
+    final compactFile = File('${dbFile.path}.compact-tem');
+    final compactRaf = await compactFile.open(mode: FileMode.write);
+
+    // write header
+    await compactRaf.writeFrom(utf8.encode(magic));
+    await compactRaf.writeByte(version);
+
+    final bufferSize = _config.compactBufferSize;
+    final buffer = Uint8List(bufferSize);
+
+    for (var meta in _masterIndex.values) {
+      // go meta header
+      await readRaf.setPosition(meta.offset);
+      int bytesToRead = TDBRecored.headerSize + meta.dataSize;
+
+      while (bytesToRead > 0) {
+        final currentReadSize = bytesToRead > bufferSize
+            ? bufferSize
+            : bytesToRead;
+
+        final bytesRead = await readRaf.readInto(buffer, 0, currentReadSize);
+        // ရေးထည့်မယ်
+        await compactRaf.writeFrom(buffer, 0, bytesRead);
+
+        //ဖတ်ပြီးသားကို နှုတ်ချထား
+        bytesToRead -= currentReadSize;
+      }
+    }
+
+    await compactRaf.close();
+    //rename
+    if (dbFile.existsSync()) {
+      await dbFile.delete();
+    }
+    await compactFile.rename(dbFile.path);
+    _clearCache();
+    await load();
+  }
+
+  Future<void> close() async {
     await _writeRaf.close();
+    await readRaf.close();
+    _isOpened = false;
   }
 
   void _clearCache() {

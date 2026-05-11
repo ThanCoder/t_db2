@@ -1,3 +1,4 @@
+// ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:t_db2/t_db2.dart';
 
 void main() async {
@@ -10,27 +11,20 @@ void main() async {
   final box = db.getBox<Post>();
   final content = db.getBox<PostContent>();
 
-  // await box.add(Post(title: 'post one'));
-  // await box.add(Post(title: 'post two'));
-  // await box.add(Post(title: 'post three'));
+  // await box.deleteAllByIds([1, 2, 3, 4]);
 
-  // await box.deleteById(4, childItemsWillDelete: true);
-  // final list = await box.getAll();
+  await db.compact();
 
-  // await box.updateById(6, list.first.copyWith(title: 'updated post three'));
-  // await box.updateById(1,Post(title: 'post test update') );
+  // await box.add(Post(title: 'one'));
+  // await box.add(Post(title: 'two'));
+  // await box.add(Post(title: 'three'));
+  // await box.add(Post(title: 'four'));
 
-  for (var post in await box.getAll()) {
-    print('id: ${post.id} - title: ${post.title}');
-    // await content.add(
-    //   PostContent(postId: post.id, content: 'Content ${post.title}'),
-    // );
+  await for (var post in box.getAllStream()) {
+    print(post);
   }
-  for (var co in await content.getAll()) {
-    print('id: ${co.id} - parentId: ${co.postId} - content: ${co.content}');
-  }
-  // print(await box.getAll());
 
+  print('empty data: ${db.emptyData}');
   print('lastIndex: ${db.lastIndex}');
   print('magic: ${db.magic}');
   print('version: ${db.version}');
@@ -39,11 +33,11 @@ void main() async {
 
   await db.close();
 
-  print(
-    await TDB2.getHeaderFromPath(
-      '/home/thancoder/projects/plugins/t_db/test.db',
-    ),
-  );
+  // print(
+  //   await TDB2.getHeaderFromPath(
+  //     '/home/thancoder/projects/plugins/t_db/test.db',
+  //   ),
+  // );
 }
 
 class PostAdapter extends TDB2Adapter<Post> {
@@ -108,6 +102,9 @@ class Post {
   Post copyWith({int? id, String? title}) {
     return Post(id: id ?? this.id, title: title ?? this.title);
   }
+
+  @override
+  String toString() => 'Post(id: $id, title: $title)';
 }
 
 class PostContent {

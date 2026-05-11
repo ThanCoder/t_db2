@@ -1,4 +1,5 @@
 import 'package:t_db2/src/databases/indexed_db.dart';
+import 'package:t_db2/src/databases/record_meta.dart';
 import 'package:t_db2/src/databases/tdb_recored.dart';
 import 'package:t_db2/t_db2.dart';
 
@@ -82,19 +83,17 @@ class TDB2Box<T> {
   /// ### Read All `Box<List<T>>`
   ///
   Future<List<T>> getAll({int? parentId}) async {
-    final raf = await _indexedDB.openReadRaf();
     final list = <T>[];
     for (var meta in _indexedDB.getAll(parentId: parentId)) {
       if (meta.adapterTypeId != -1 &&
           meta.adapterTypeId != _adapter.adapterTypeId) {
         continue;
       }
-      final data = await meta.getData(raf);
+      final data = await meta.getData(_indexedDB.readRaf);
       final map = _adapter.fromJson(_adapter.decompress(data));
       list.add(_adapter.fromMap(map));
       // print(meta.offset);
     }
-    await raf.close();
     return list;
   }
 
@@ -147,20 +146,25 @@ class TDB2Box<T> {
   }
 
   ///
+  /// ### Delete All `Box<List<T>>`
+  ///
+  Future<void> deleteAllByIds(List<int> ids) async {
+    await _indexedDB.deleteAllByIdList(ids);
+  }
+
+  ///
   /// ### Read All Stream `Box<T>`
   ///
   Stream<T> getAllStream({int? parentId}) async* {
-    final raf = await _indexedDB.openReadRaf();
     for (var meta in _indexedDB.getAll(parentId: parentId)) {
       if (meta.adapterTypeId != -1 &&
           meta.adapterTypeId != _adapter.adapterTypeId) {
         continue;
       }
-      final data = await meta.getData(raf);
+      final data = await meta.getData(_indexedDB.readRaf);
       final map = _adapter.fromJson(_adapter.decompress(data));
       yield _adapter.fromMap(map);
     }
-    await raf.close();
   }
 
   ///
